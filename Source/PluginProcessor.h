@@ -40,4 +40,9 @@ private:
     float duckEnvelope = 1.0f;
     double currentSampleRate = 44100.0;
 };
+    float duckEnvelope = 1.0f;
+    float holdSample[2] = { 0.0f, 0.0f };
+    int holdCounter[2] = { 0, 0 };
+    double currentSampleRate = 44100.0;
+};
 
