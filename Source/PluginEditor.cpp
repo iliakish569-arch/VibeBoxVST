@@ -383,8 +383,3 @@ void VibeBoxEditor::paint(juce::Graphics& g) {
         g.drawText("MODULE BYPASSED (CLICK 'ON')", 265, 58, 220, 28, juce::Justification::centred);
     }
 }
-
-
-
-    std::vector<LeanDrop> leanDrops;
-};
