@@ -40,3 +40,4 @@ private:
     float duckEnvelope = 1.0f;
     double currentSampleRate = 44100.0;
 };
+
