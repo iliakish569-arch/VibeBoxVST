@@ -10,6 +10,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VibeBoxProcessor::createPara
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
     params.push_back(std::make_unique<juce::AudioParameterBool>("AK_ON", "AK On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("AK_DRIVE", "AK Drive", 1.0f, 15.0f, 3.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("AK_GLITCH", "AK Glitch", 0.0f, 1.0f, 0.0f));
     
     params.push_back(std::make_unique<juce::AudioParameterBool>("CAP_ON", "Cap On", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("CAP_THRESH", "Cap Threshold", 0.1f, 1.0f, 0.7f));
@@ -37,6 +38,7 @@ void VibeBoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     bool akOn = *apvts.getRawParameterValue("AK_ON") > 0.5f;
     float drive = *apvts.getRawParameterValue("AK_DRIVE");
+    float glitch = *apvts.getRawParameterValue("AK_GLITCH");
     
     bool capOn = *apvts.getRawParameterValue("CAP_ON") > 0.5f;
     float thresh = *apvts.getRawParameterValue("CAP_THRESH");
@@ -57,12 +59,22 @@ void VibeBoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
     float maxPeak = 0.0f;
     float maxGR = 0.0f;
+    int crushFactor = (glitch > 0.02f) ? (1 + (int)(glitch * 22.0f)) : 1;
+    float bitSteps = juce::jmax(3.0f, 32.0f - glitch * 28.0f);
 
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
         auto* data = buffer.getWritePointer(ch);
+        int cIdx = std::min(ch, 1);
         for (int i = 0; i < buffer.getNumSamples(); ++i) {
             float x = data[i];
             if (akOn) {
+                if (crushFactor > 1) {
+                    if (++holdCounter[cIdx] >= crushFactor) {
+                        holdCounter[cIdx] = 0;
+                        holdSample[cIdx] = std::round(x * bitSteps) / bitSteps;
+                    }
+                    x = holdSample[cIdx];
+                }
                 x = std::tanh(x * drive);
                 maxPeak = std::max(maxPeak, std::abs(x));
             }
@@ -105,4 +117,5 @@ juce::AudioProcessorEditor* VibeBoxProcessor::createEditor() {
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new VibeBoxProcessor();
 }
+
 
