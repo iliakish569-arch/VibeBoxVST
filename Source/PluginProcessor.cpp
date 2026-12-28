@@ -1,5 +1,5 @@
 #include "PluginProcessor.h"
-#include "PluginProcessor.h"
+#include "PluginEditor.h"
 
 VibeBoxProcessor::VibeBoxProcessor()
     : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -8,11 +8,18 @@ VibeBoxProcessor::VibeBoxProcessor()
 
 juce::AudioProcessorValueTreeState::ParameterLayout VibeBoxProcessor::createParameters() {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("AK_DRIVE", "AK Drive", 1.0f, 15.0f, 1.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("CAP_THRESH", "Cap Threshold", 0.1f, 1.0f, 0.8f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("AWP_CUTOFF", "AWP Cutoff", 100.0f, 20000.0f, 20000.0f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("AWP_RES", "AWP Res", 0.5f, 5.0f, 0.7f));
-    params.push_back(std::make_unique<juce::AudioParameterFloat>("CUP_CUTOFF", "Cup Cutoff", 150.0f, 20000.0f, 800.0f));
+    params.push_back(std::make_unique<juce::AudioParameterBool>("AK_ON", "AK On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("AK_DRIVE", "AK Drive", 1.0f, 15.0f, 3.0f));
+    
+    params.push_back(std::make_unique<juce::AudioParameterBool>("CAP_ON", "Cap On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("CAP_THRESH", "Cap Threshold", 0.1f, 1.0f, 0.7f));
+    
+    params.push_back(std::make_unique<juce::AudioParameterBool>("AWP_ON", "AWP On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("AWP_CUTOFF", "AWP Cutoff", 100.0f, 20000.0f, 12000.0f));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("AWP_RES", "AWP Res", 0.5f, 5.0f, 0.8f));
+    
+    params.push_back(std::make_unique<juce::AudioParameterBool>("CUP_ON", "Cup On", false));
+    params.push_back(std::make_unique<juce::AudioParameterFloat>("CUP_CUTOFF", "Cup Cutoff", 150.0f, 20000.0f, 600.0f));
     params.push_back(std::make_unique<juce::AudioParameterFloat>("CUP_MIX", "Cup Mix", 0.0f, 1.0f, 0.0f));
     return { params.begin(), params.end() };
 }
@@ -28,10 +35,17 @@ void VibeBoxProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
 
 void VibeBoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
     juce::ScopedNoDenormals noDenormals;
+    bool akOn = *apvts.getRawParameterValue("AK_ON") > 0.5f;
     float drive = *apvts.getRawParameterValue("AK_DRIVE");
+    
+    bool capOn = *apvts.getRawParameterValue("CAP_ON") > 0.5f;
     float thresh = *apvts.getRawParameterValue("CAP_THRESH");
+    
+    bool awpOn = *apvts.getRawParameterValue("AWP_ON") > 0.5f;
     float awpCut = *apvts.getRawParameterValue("AWP_CUTOFF");
     float awpRes = *apvts.getRawParameterValue("AWP_RES");
+    
+    bool cupOn = *apvts.getRawParameterValue("CUP_ON") > 0.5f;
     float cupCut = *apvts.getRawParameterValue("CUP_CUTOFF");
     float cupMix = *apvts.getRawParameterValue("CUP_MIX");
 
@@ -39,7 +53,7 @@ void VibeBoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     awpFilter.setResonance(awpRes);
     cupFilter.setCutoffFrequency(cupCut);
 
-    if (awpShotTrigger.exchange(false)) duckEnvelope = 0.0f;
+    if (awpShotTrigger.exchange(false) && awpOn) duckEnvelope = 0.0f;
 
     float maxPeak = 0.0f;
     float maxGR = 0.0f;
@@ -47,21 +61,25 @@ void VibeBoxProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     for (int ch = 0; ch < buffer.getNumChannels(); ++ch) {
         auto* data = buffer.getWritePointer(ch);
         for (int i = 0; i < buffer.getNumSamples(); ++i) {
-            float dry = data[i];
-            float x = std::tanh(dry * drive);
-            maxPeak = std::max(maxPeak, std::abs(x));
-
-            if (std::abs(x) > thresh) {
+            float x = data[i];
+            if (akOn) {
+                x = std::tanh(x * drive);
+                maxPeak = std::max(maxPeak, std::abs(x));
+            }
+            if (capOn && std::abs(x) > thresh) {
                 maxGR = std::max(maxGR, std::abs(x) - thresh);
                 x = (x > 0.0f ? 1.0f : -1.0f) * thresh;
             }
-
-            x = awpFilter.processSample(ch, x) * duckEnvelope;
-            if (ch == 0 && duckEnvelope < 1.0f)
-                duckEnvelope = std::min(1.0f, duckEnvelope + (1.0f / (float)(currentSampleRate * 0.3)));
-
-            float wetCup = cupFilter.processSample(ch, x);
-            data[i] = x * (1.0f - cupMix) + wetCup * cupMix;
+            if (awpOn) {
+                x = awpFilter.processSample(ch, x) * duckEnvelope;
+                if (ch == 0 && duckEnvelope < 1.0f)
+                    duckEnvelope = std::min(1.0f, duckEnvelope + (1.0f / (float)(currentSampleRate * 0.3)));
+            }
+            if (cupOn) {
+                float wetCup = cupFilter.processSample(ch, x);
+                x = x * (1.0f - cupMix) + wetCup * cupMix;
+            }
+            data[i] = x;
         }
     }
     currentPeak.store(maxPeak);
@@ -81,9 +99,10 @@ void VibeBoxProcessor::setStateInformation(const void* data, int sizeInBytes) {
 }
 
 juce::AudioProcessorEditor* VibeBoxProcessor::createEditor() {
-    return new juce::GenericAudioProcessorEditor(*this);
+    return new VibeBoxEditor(*this);
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new VibeBoxProcessor();
 }
+
