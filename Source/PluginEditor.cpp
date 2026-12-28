@@ -417,4 +417,57 @@ void VibeBoxEditor::paint(juce::Graphics& g) {
             g.setColour(juce::Colour(0xffe2e2ea));
             g.fillRoundedRectangle(334.0f, 232.0f, 92.0f, 68.0f, 6.0f);
             g.setColour(leanCol);
+            g.fillRect(336.0f, 246.0f, 88.0f, 10.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRoundedRectangle(334.0f, 232.0f, 92.0f, 68.0f, 6.0f, 2.5f);
+
+            g.setColour(leanCol);
+            g.fillEllipse(342.0f, 170.0f, 76.0f, 18.0f);
+            g.setColour(juce::Colours::white);
+            g.fillRect(358.0f, 173.0f, 14.0f, 10.0f);
+            g.fillRect(382.0f, 175.0f, 13.0f, 9.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRect(358.0f, 173.0f, 14.0f, 10.0f, 1.5f);
+            g.drawRect(382.0f, 175.0f, 13.0f, 9.0f, 1.5f);
+        }
+
+        for (const auto& d : leanDrops) {
+            if (d.isIce) {
+                g.setColour(juce::Colours::white);
+                g.fillRect(d.x, d.y, d.size, d.size);
+                g.setColour(juce::Colours::black);
+                g.drawRect(d.x, d.y, d.size, d.size, 2.0f);
+            } else {
+                g.setColour(leanCol);
+                g.fillRect(d.x, d.y, d.size, d.size * 1.6f);
+                g.setColour(juce::Colours::black);
+                g.drawRect(d.x, d.y, d.size, d.size * 1.6f, 1.5f);
+            }
+        }
+        g.setColour(juce::Colours::white);
+        g.drawText("LP FREQ", 30, 345, 95, 18, juce::Justification::centred);
+        g.drawText("POUR MIX", 135, 345, 95, 18, juce::Justification::centred);
+    }
+
+    if (!activeModuleOn) {
+        g.setColour(juce::Colour(0xffc0c0c0));
+        g.fillRect(245, 80, 260, 26);
+        g.setColour(juce::Colours::black);
+        g.drawRect(245, 80, 260, 26, 2);
+        g.drawText("STATUS: OFF (CLICK 'ON')", 245, 80, 260, 26, juce::Justification::centred);
+    }
+
+    g.restoreState();
+
+    juce::Rectangle<float> statusBar(10.0f, 488.0f, (float)getWidth() - 20.0f, 24.0f);
+    drawRetroFrame(g, statusBar, true);
+    g.setColour(juce::Colours::black);
+    g.drawText(" READY | VST3 64-BIT", 14, 488, 220, 24, juce::Justification::centredLeft);
+
+    float meterW = juce::jlimit(0.0f, 1.0f, proc.currentPeak.load()) * 180.0f;
+    g.setColour(juce::Colour(0xff202020));
+    g.fillRect(550.0f, 492.0f, 182.0f, 16.0f);
+    g.setColour(getTabAccent(activeTab));
+    g.fillRect(551.0f, 493.0f, meterW, 14.0f);
+}
 
