@@ -217,4 +217,204 @@ void VibeBoxEditor::paint(juce::Graphics& g) {
     g.setGradientFill(juce::ColourGradient(juce::Colour(0xff000080), 6, 6, juce::Colour(0xff1084d0), 744, 6, false));
     g.fillRect(6, 6, getWidth() - 12, 22);
     g.setColour(juce::Colours::white);
+    g.drawText("  VIBEBOX_VST3.EXE - [MULTI-FX RACK]", 8, 6, 450, 22, juce::Justification::centredLeft);
+    g.drawText("[_][X] ", getWidth() - 75, 6, 65, 22, juce::Justification::centredRight);
+
+    int tabW = (getWidth() - 16) / 4;
+    g.setColour(getTabAccent(activeTab));
+    g.fillRect(8 + activeTab * tabW, 65, tabW, 4);
+
+    juce::Rectangle<float> screen(10.0f, 70.0f, (float)getWidth() - 20.0f, 412.0f);
+    g.setColour(juce::Colour(0xff11131a));
+    g.fillRect(screen);
+    drawRetroFrame(g, screen, true);
+
+    g.saveState();
+    g.reduceClipRegion(screen.reduced(2.0f).toNearestInt());
+
+    bool activeModuleOn = onBtns[activeTab].getToggleState();
+
+    if (activeTab == 0) {
+        auto& rng = juce::Random::getSystemRandom();
+        float glitchAmt = (float)akGlitchSlider.getValue();
+
+        g.setColour(juce::Colour(0xffff8f00).withAlpha(0.08f));
+        for (int x = 12; x < 740; x += 24) g.drawVerticalLine(x, 72, 480);
+        for (int y = 72; y < 480; y += 24) g.drawHorizontalLine(y, 12, 740);
+
+        {
+            juce::Graphics::ScopedSaveState spinState(g);
+            g.addTransform(juce::AffineTransform::rotation(akSpinAngle, 375.0f, 250.0f));
+
+            if (glitchAmt > 0.05f && rng.nextFloat() < glitchAmt * 0.85f) {
+                float gx = (rng.nextFloat() - 0.5f) * 32.0f * glitchAmt;
+                float gy = (rng.nextFloat() - 0.5f) * 24.0f * glitchAmt;
+                drawAK47(g, 200.0f + gx, 235.0f + gy, akRecoil, true, juce::Colours::cyan.withAlpha(0.55f));
+                drawAK47(g, 200.0f - gx, 235.0f - gy, akRecoil, true, juce::Colours::magenta.withAlpha(0.55f));
+            }
+
+            drawAK47(g, 200.0f, 235.0f, akRecoil, false, juce::Colours::white);
+
+            if (muzzleFrames > 0) {
+                float fx = 200.0f - akRecoil + 352.0f;
+                g.setColour(juce::Colours::orangered);
+                g.fillRect(fx, 210.0f, 44.0f, 44.0f);
+                g.setColour(juce::Colours::yellow);
+                g.fillRect(fx + 4.0f, 220.0f, 26.0f, 26.0f);
+            }
+        }
+
+        if (glitchAmt > 0.08f) {
+            int numBars = 1 + (int)(glitchAmt * 8.0f);
+            for (int b = 0; b < numBars; ++b) {
+                if (rng.nextFloat() < glitchAmt * 0.7f) {
+                    float by = 80.0f + rng.nextFloat() * 380.0f;
+                    float bh = 3.0f + rng.nextFloat() * 9.0f;
+                    g.setColour((b % 2 == 0 ? juce::Colours::cyan : juce::Colour(0xffff8f00)).withAlpha(0.4f));
+                    g.fillRect(14.0f + rng.nextFloat() * 40.0f, by, 680.0f, bh);
+                }
+            }
+        }
+
+        for (const auto& s : shells) {
+            g.setColour(juce::Colours::gold);
+            g.fillRect(s.x - 6.0f, s.y - 3.0f, 12.0f, 6.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRect(s.x - 6.0f, s.y - 3.0f, 12.0f, 6.0f, 1.5f);
+        }
+
+        g.setColour(juce::Colour(0xffff8f00));
+        g.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 20.0f, juce::Font::bold));
+        g.drawText("ROUNDS FIRED: " + juce::String(shotsFired), 420, 82, 300, 26, juce::Justification::right);
+        g.setFont(mono);
+        g.setColour(juce::Colours::white);
+        g.drawText("DRIVE", 30, 345, 95, 18, juce::Justification::centred);
+        g.drawText("GLITCH", 135, 345, 95, 18, juce::Justification::centred);
+    }
+    else if (activeTab == 1) {
+        float redness = juce::jlimit(0.0f, 1.0f, (float)capCount / 14.0f);
+        float shake = (capCount > 7) ? (juce::Random::getSystemRandom().nextFloat() - 0.5f) * 5.0f : 0.0f;
+
+        g.setColour(juce::Colour(0xff2979ff).darker(0.4f));
+        g.fillRoundedRectangle(305.0f + shake, 422.0f, 140.0f, 70.0f, 16.0f);
+        g.setColour(juce::Colours::black);
+        g.drawRoundedRectangle(305.0f + shake, 422.0f, 140.0f, 70.0f, 16.0f, 2.5f);
+
+        g.setColour(juce::Colour::fromRGB(245, (uint8_t)(205 * (1.0f - redness * 0.78f)), (uint8_t)(175 * (1.0f - redness * 0.78f))));
+        g.fillEllipse(338.0f + shake, 350.0f, 74.0f, 78.0f);
+        g.setColour(juce::Colours::black);
+        g.drawEllipse(338.0f + shake, 350.0f, 74.0f, 78.0f, 2.5f);
+
+        g.fillRect(344.0f + shake, 374.0f, 26.0f, 12.0f);
+        g.fillRect(380.0f + shake, 374.0f, 26.0f, 12.0f);
+        g.fillRect(370.0f + shake, 377.0f, 10.0f, 4.0f);
+        g.drawLine(362.0f + shake, 408.0f, 388.0f + shake, 408.0f - redness * 8.0f, 3.0f);
+
+        juce::Colour capCols[4] = { juce::Colour(0xff2979ff), juce::Colour(0xffe53935), juce::Colour(0xff00c853), juce::Colour(0xff212121) };
+        for (const auto& c : caps) {
+            g.setColour(capCols[c.colorIdx]);
+            g.fillRoundedRectangle(c.x - 27.0f + shake, c.y, 54.0f, 15.0f, 6.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRoundedRectangle(c.x - 27.0f + shake, c.y, 54.0f, 15.0f, 6.0f, 2.0f);
+
+            g.setColour(capCols[c.colorIdx].darker(0.3f));
+            g.fillRect(c.x + shake, c.y + 10.0f, 45.0f, 5.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRect(c.x + shake, c.y + 10.0f, 45.0f, 5.0f, 1.8f);
+
+            g.setColour(juce::Colours::white);
+            g.fillRect(c.x - 6.0f + shake, c.y + 3.0f, 10.0f, 6.0f);
+        }
+
+        g.setColour(juce::Colour(0xff2979ff));
+        g.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 22.0f, juce::Font::bold));
+        g.drawText("CAP STACK: " + juce::String(capCount), 480, 82, 240, 28, juce::Justification::right);
+        g.setFont(mono);
+        g.setColour(juce::Colours::white);
+        g.drawText("THRESH", 30, 345, 95, 18, juce::Justification::centred);
+    }
+    else if (activeTab == 2) {
+        if (!awpScoped) {
+            g.setColour(juce::Colour(0xff356842));
+            juce::Path body;
+            body.startNewSubPath(410, 480); body.lineTo(505, 315); body.lineTo(715, 225); body.lineTo(740, 255); body.lineTo(565, 480);
+            body.closeSubPath();
+            g.fillPath(body);
+            g.setColour(juce::Colours::black);
+            g.strokePath(body, juce::PathStrokeType(3.0f));
+
+            g.setColour(juce::Colour(0xff202429));
+            g.fillRoundedRectangle(495.0f, 272.0f, 115.0f, 24.0f, 4.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRoundedRectangle(495.0f, 272.0f, 115.0f, 24.0f, 4.0f, 2.5f);
+
+            g.setColour(juce::Colour(0xffff9800));
+            g.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 26.0f, juce::Font::bold));
+            g.drawText(juce::String(awpAmmo) + " | 30", 540, 435, 180, 32, juce::Justification::right);
+
+            if (boomFrames > 0) {
+                g.setColour(juce::Colours::yellow.withAlpha(0.35f));
+                g.fillRect(screen);
+                g.setColour(juce::Colour(0xffff3d00));
+                g.setFont(juce::Font(juce::Font::getDefaultMonospacedFontName(), 56.0f, juce::Font::bold));
+                g.drawText("HEADSHOT!", 180, 140, 390, 70, juce::Justification::centred);
+            }
+            g.setFont(mono);
+            g.setColour(juce::Colour(0xff00e676));
+            g.drawText("[LMB] FIRE DUCK   [RMB] ZOOM SCOPE", 260, 82, 460, 22, juce::Justification::right);
+            g.setColour(juce::Colours::white);
+            g.drawText("CUTOFF", 30, 345, 95, 18, juce::Justification::centred);
+            g.drawText("RES", 135, 345, 95, 18, juce::Justification::centred);
+        } else {
+            g.fillAll(juce::Colours::black);
+            g.setColour(juce::Colour(0xff14261a));
+            g.fillEllipse(scopePos.x - 180, scopePos.y - 180, 360, 360);
+            g.setColour(juce::Colour(0xff00e676));
+            g.drawEllipse(scopePos.x - 180, scopePos.y - 180, 360, 360, 2.5f);
+
+            g.setColour(juce::Colours::black);
+            g.drawHorizontalLine((int)scopePos.y, scopePos.x - 180, scopePos.x + 180);
+            g.drawVerticalLine((int)scopePos.x, scopePos.y - 180, scopePos.y + 180);
+            for (int d = -120; d <= 120; d += 30) {
+                if (d == 0) continue;
+                g.fillRect(scopePos.x + d - 2.0f, scopePos.y - 5.0f, 4.0f, 10.0f);
+                g.fillRect(scopePos.x - 5.0f, scopePos.y + d - 2.0f, 10.0f, 4.0f);
+            }
+            g.setColour(juce::Colours::red);
+            g.fillRect(scopePos.x - 3.0f, scopePos.y - 3.0f, 6.0f, 6.0f);
+
+            g.setColour(juce::Colour(0xff00e676));
+            g.drawText(juce::String((int)awpCutSlider.getValue()) + " Hz / Q:" + juce::String(awpResSlider.getValue(), 1),
+                       (int)scopePos.x - 100, (int)scopePos.y + 135, 200, 22, juce::Justification::centred);
+            g.drawText("[RMB] EXIT SCOPE", 530, 82, 190, 22, juce::Justification::right);
+        }
+    }
+    else if (activeTab == 3) {
+        float mix = (float)cupMixSlider.getValue();
+        float cutNorm = 1.0f - (float)((cupCutSlider.getValue() - 150.0) / 19850.0);
+        juce::Colour leanCol = juce::Colour::fromRGB((uint8_t)(205 - cutNorm * 85), 25, (uint8_t)(255 - cutNorm * 55));
+
+        float puddleH = mix * 80.0f;
+        if (puddleH > 2.0f) {
+            for (float x = 12.0f; x < 740.0f; x += 16.0f) {
+                float wy = 480.0f - puddleH + std::sin(x * 0.04f + wavePhase) * 6.0f;
+                g.setColour(leanCol);
+                g.fillRect(x, wy, 16.0f, 480.0f - wy);
+                g.setColour(juce::Colours::black);
+                g.fillRect(x, wy, 16.0f, 2.5f);
+            }
+        }
+
+        {
+            juce::Graphics::ScopedSaveState state(g);
+            g.addTransform(juce::AffineTransform::rotation(mix * 1.18f, 380.0f, 240.0f));
+
+            g.setColour(juce::Colour(0xfffafaff));
+            g.fillRoundedRectangle(338.0f, 175.0f, 84.0f, 115.0f, 6.0f);
+            g.setColour(juce::Colours::black);
+            g.drawRoundedRectangle(338.0f, 175.0f, 84.0f, 115.0f, 6.0f, 2.5f);
+
+            g.setColour(juce::Colour(0xffe2e2ea));
+            g.fillRoundedRectangle(334.0f, 232.0f, 92.0f, 68.0f, 6.0f);
+            g.setColour(leanCol);
 
